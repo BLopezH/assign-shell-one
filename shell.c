@@ -15,7 +15,13 @@
  * (2) Executes a external program without any command line arguments
  * 
  ***********************************************************************/
-void handling_sig(int sig){
+pid_t currChild = 0;
+
+ void handling_sig(int sig){
+    if(currChild > 0){
+        kill(currChild, SIGINT);
+    }
+
     printf("\nshell> ");
     fflush(stdout);
 }
@@ -38,12 +44,26 @@ int main(int argc, char *argv[]){
         }
 
         buffer[(strlen(buffer)-1)]='\0';  //Remove NewLine
-        args[0]=buffer;
+
+        int i = 0;
+        char *token = strtok(buffer, " \t");
+
+        while(token != NULL && i < BSIZE -1){
+            args[i] = token;
+            i++;
+            token = strtok(NULL, " \t");
+        }
+
+        args[i] = NULL;
+
+        if(args[0] == NULL){
+            continue;
+        }
 
         //** Internal Command **
-        if(strcmp(buffer,"exit")==0){
+        if(strcmp(args[0],"exit")==0){
             break;
-        }else if(strcmp(buffer,"cd") == 0){
+        }else if(strcmp(args[0],"cd") == 0){
             if(args[1] == 0){
                 fprintf(stderr, "shell: expected argument\n");
             }else{
@@ -52,8 +72,9 @@ int main(int argc, char *argv[]){
                 }
             }
             
-            return 1;
+            continue;
         }
+
         //** External Command **
         child = fork();
         
@@ -68,7 +89,12 @@ int main(int argc, char *argv[]){
             exit(0);
         }else{
             //*** Parent Process **
-            waitpid(-1,&status,0);
+
+            currChild = child;
+
+            waitpid(child,&status,0);
+
+            currChild = 0;
         }
 
     }
